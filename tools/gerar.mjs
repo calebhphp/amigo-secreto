@@ -118,16 +118,16 @@ grant execute on function amigo_estado(), amigo_salvar_perfil(int, text, jsonb),
   amigo_perguntar(int, text, int, text), amigo_responder(int, text, bigint, text) to anon;
 `);
 
-// Ícone: papel creme com fita vermelha em cruz e nó verde.
+// Ícone: bolinha de sorteio rosa sobre amarelo.
 function icone(t) {
   const px = Buffer.alloc(t * (t * 4 + 1));
   const fita = t * 0.11, c = t / 2;
   for (let y = 0; y < t; y++) {
     px[y * (t * 4 + 1)] = 0;
     for (let x = 0; x < t; x++) {
-      let cor = [0xef, 0xe4, 0xcf];
-      if (Math.abs(x - c) < fita || Math.abs(y - c) < fita) cor = [0xb8, 0x33, 0x22];
-      if (Math.hypot(x - c, y - c) < t * 0.17) cor = [0x1f, 0x4d, 0x3a];
+      let cor = [0xff, 0xc6, 0x2e];
+      if (Math.hypot(x - c, y - c) < t * 0.33) cor = [0xd1, 0x1f, 0x5c];
+      if (Math.hypot(x - c, y - c) < t * 0.18) cor = [0xff, 0xff, 0xff];
       px.set([...cor, 255], y * (t * 4 + 1) + 1 + x * 4);
     }
   }
