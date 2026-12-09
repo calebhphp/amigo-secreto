@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Amigo Secreto</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#efe4cf">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Amigo Secreto">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Karla:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="app"><p class="carregando">Abrindo…</p></main>
+<nav id="nav" hidden>
+  <button data-aba="amigo">Meu amigo</button>
+  <button data-aba="perfil">Meu perfil</button>
+  <button data-aba="turma">A turma</button>
+</nav>
+<div id="folha" hidden><div class="folha-dentro"></div></div>
+<div id="aviso" role="status"></div>
+<script src="config.js"></script>
+<script src="sorteio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
