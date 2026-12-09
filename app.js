@@ -178,13 +178,15 @@ function raspadinha(cv, aoAbrir) {
   c.fillStyle = '#3a2a18'; c.font = '700 15px Karla, sans-serif'; c.textAlign = 'center';
   c.fillText('raspe com o dedo', r.width / 2, r.height / 2 + 5);
   c.globalCompositeOperation = 'destination-out';
-  let ativo = false;
+  c.lineWidth = 44; c.lineCap = 'round';
+  let ativo = false, antes;
   const risca = (ev) => {
     if (!ativo) return;
-    const b = cv.getBoundingClientRect();
-    c.beginPath(); c.arc(ev.clientX - b.left, ev.clientY - b.top, 22, 0, 7); c.fill();
+    const b = cv.getBoundingClientRect(), p = [ev.clientX - b.left, ev.clientY - b.top];
+    c.beginPath(); c.moveTo(...(antes || p)); c.lineTo(...p); c.stroke();
+    antes = p;
   };
-  cv.onpointerdown = (ev) => { ativo = true; cv.setPointerCapture(ev.pointerId); risca(ev); };
+  cv.onpointerdown = (ev) => { ativo = true; antes = null; cv.setPointerCapture(ev.pointerId); risca(ev); };
   cv.onpointermove = risca;
   cv.onpointerup = () => {
     ativo = false;
