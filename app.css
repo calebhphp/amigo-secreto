@@ -240,11 +240,12 @@ dd { margin: 0; font-weight: 600; }
 @keyframes entra { from { transform: scale(.9); opacity: 0; } }
 
 #aviso {
-  position: fixed; left: 50%; top: max(1rem, env(safe-area-inset-top)); z-index: 20;
+  position: fixed; left: 50%; bottom: calc(5.2rem + env(safe-area-inset-bottom)); z-index: 20;
   max-width: calc(100% - 2rem); padding: .65rem 1.1rem;
-  border-radius: 99px; background: var(--caneta); color: var(--papel);
+  border-radius: 99px; background: var(--papel); color: var(--caneta);
+  box-shadow: 0 0 0 2px var(--caneta);
   font-size: .95rem; font-weight: 700; text-align: center;
-  transform: translate(-50%, -200%); pointer-events: none;
+  transform: translate(-50%, 300%); pointer-events: none;
   transition: transform .45s var(--mola);
 }
 #aviso.visivel { transform: translate(-50%, 0); }
