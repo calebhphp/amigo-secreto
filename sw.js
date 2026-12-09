@@ -1,5 +1,5 @@
 // Guarda os arquivos do app para abrir sem internet. Dados do grupo sempre vêm da rede.
-const CACHE = 'amigo-v2';
+const CACHE = 'amigo-v3';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
@@ -18,14 +18,16 @@ self.addEventListener('fetch', (e) => {
 
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
-      const guardado = await cache.match(req, { ignoreSearch: url.origin === location.origin });
+      const pagina = req.mode === 'navigate';
+      const guardado = await cache.match(req, { ignoreSearch: pagina });
       const daRede = fetch(req).then((res) => {
         if (res.ok || res.type === 'opaque') {
-          const chave = url.origin === location.origin ? url.origin + url.pathname : req;
-          cache.put(chave, res.clone());
+          cache.put(pagina ? url.origin + url.pathname : req, res.clone());
         }
         return res;
       });
+      // A página vem da rede quando há internet; o resto abre do cache e atualiza por trás.
+      if (pagina) return daRede.catch(() => guardado);
       if (guardado) { daRede.catch(() => {}); return guardado; }
       return daRede;
     })
