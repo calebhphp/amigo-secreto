@@ -115,7 +115,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if p_id <> amigo_org() or not amigo_ok(p_id, p_token) then raise exception 'Só quem organiza muda isso'; end if;
   if length(p_dados::text) > 2000 then raise exception 'Texto grande demais'; end if;
-  update amigo_evento set dados = p_dados;
+  update amigo_evento set dados = p_dados where id = 1;
 end $$;
 
 -- A pergunta não guarda quem fez.
@@ -150,15 +150,15 @@ begin
   update amigo_pessoas p set tira = prox.id
     from roda eu join roda prox on prox.n = eu.n % eu.total + 1
     where eu.id = p.id;
-  update amigo_evento set sorteado = true;
+  update amigo_evento set sorteado = true where id = 1;
 end $$;
 
 create function amigo_desfazer(p_id int, p_token text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if p_id <> amigo_org() or not amigo_ok(p_id, p_token) then raise exception 'Só quem organiza desfaz'; end if;
-  update amigo_pessoas set tira = null;
-  update amigo_evento set sorteado = false;
+  update amigo_pessoas set tira = null where true;
+  update amigo_evento set sorteado = false where id = 1;
 end $$;
 
 create function amigo_meu_amigo(p_id int, p_token text) returns int
