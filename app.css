@@ -81,13 +81,13 @@ p { margin: 0 0 1rem; }
   background: var(--papel); color: var(--caneta);
   font: 800 1.25rem/1 var(--fonte);
 }
-.bola.vaga { background: none; box-shadow: inset 0 0 0 2px var(--caneta); border-style: dashed; opacity: .55; }
+.bola.vaga { background: none; box-shadow: none; border: 2px dashed var(--caneta); }
 .bola.vaga b { background: none; }
 .quem { display: flex; align-items: center; gap: .9rem; margin-bottom: 1.2rem; }
 
 /* formulário */
 label { display: block; margin: 0 0 1.1rem; font-size: .92rem; font-weight: 600; }
-input:not([type=radio]):not([type=checkbox]), textarea {
+input:not([type=radio]):not([type=checkbox]), textarea, select {
   display: block; width: 100%;
   margin-top: .35rem; padding: .7rem .8rem;
   border: 2px solid var(--caneta); border-radius: 10px;
@@ -97,7 +97,7 @@ input:not([type=radio]):not([type=checkbox]), textarea {
 }
 textarea { resize: vertical; font-family: var(--mao); font-size: 1.1rem; }
 ::placeholder { color: rgba(27, 42, 158, .38); }
-input:focus-visible, textarea:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--manga); }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--manga); }
 button:focus-visible, a:focus-visible, label:has(:focus-visible) > i, label:has(:focus-visible) > span { outline: 3px solid var(--pitaya); outline-offset: 3px; }
 fieldset { margin: 0 0 1.3rem; padding: 0; border: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: .55rem; font-size: .92rem; font-weight: 600; }
@@ -135,6 +135,11 @@ input[type=radio], input[type=checkbox] { position: absolute; opacity: 0; pointe
 
 .termometro { position: sticky; top: .5rem; z-index: 2; margin-bottom: 1.2rem; padding: .5rem .8rem; border-radius: 99px; background: var(--caneta); color: var(--papel); font-size: .85rem; font-weight: 700; overflow: hidden; isolation: isolate; }
 .termometro i { position: absolute; inset: 0 auto 0 0; z-index: -1; width: var(--p, 0%); background: var(--pitaya); transition: width .5s var(--saida); }
+
+select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--caneta) 50%), linear-gradient(-45deg, transparent 50%, var(--caneta) 50%); background-position: right 1.1rem center, right .7rem center; background-size: .4rem .4rem; background-repeat: no-repeat; }
+.dica { margin: -.6rem 0 1.1rem; }
+.outra { margin: 1.3rem 0 0; text-align: center; }
+.canhoto .link { padding: 0; font-size: inherit; }
 
 /* botões */
 button { font: inherit; color: inherit; cursor: pointer; }
@@ -212,7 +217,7 @@ dd { margin: 0; font-weight: 600; }
   transition: transform .2s var(--mola);
 }
 .turma button:active { transform: scale(.94) rotate(-2deg); }
-.turma .falta { background: none; box-shadow: inset 0 0 0 2px rgba(27, 42, 158, .35); border-style: dashed; }
+.turma .falta { background: none; border: 2px dashed var(--caneta); }
 .turma b { display: block; font-weight: 800; font-size: 1.15rem; line-height: 1.1; font-variation-settings: 'wdth' 80; overflow-wrap: anywhere; }
 .turma small { font-size: .8rem; color: var(--caneta-fraca); }
 

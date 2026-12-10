@@ -2,7 +2,6 @@
 'use strict';
 
 const CFG = window.AMIGO_CONFIG;
-const SORTEIO = window.SORTEIO;
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app'), nav = $('#nav'), folha = $('#folha'), avisoEl = $('#aviso');
 const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -24,44 +23,28 @@ const CAMPOS = [
 ];
 const ABAS = ['amigo', 'perfil', 'turma'];
 
-let chave, eu, token, alvo, estado, aba = 'amigo', relogioT;
+// eu = meu id na turma; token = prova da senha; alvo = quem eu tirei.
+let eu, token, alvo, estado, aba = 'amigo', relogioT, porta = 'entrar';
+const convite = new URLSearchParams(location.search).get('c') || localStorage.getItem('as.c');
 
 // ---------- utilidades ----------
 const e = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const sha = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
-const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
-const b64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 const doisDigitos = (n) => String(n).padStart(2, '0');
+async function fazerToken(nome, senha) {
+  const b = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`amigo:${nome.trim().toLowerCase()}:${senha}`)));
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
 
 let avisoT;
 function aviso(texto) {
   avisoEl.textContent = texto;
   avisoEl.classList.add('visivel');
   clearTimeout(avisoT);
-  avisoT = setTimeout(() => avisoEl.classList.remove('visivel'), 2800);
-}
-
-async function abrirSorteio(k) {
-  const [iv, ct] = SORTEIO[k.split('-')[0]].split('.').map(b64);
-  const key = await crypto.subtle.importKey('raw', await sha('sorteio:' + k), 'AES-GCM', false, ['decrypt']);
-  return +new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct));
+  avisoT = setTimeout(() => avisoEl.classList.remove('visivel'), 3000);
 }
 
 // ---------- dados ----------
-function demo(fn, a) {
-  const d = JSON.parse(localStorage.getItem('as.demo') || 'null') ||
-    { evento: {}, perfis: Array.from({ length: 8 }, (_, i) => ({ slot: i + 1, dados: {} })), recados: [] };
-  if (fn === 'amigo_estado') return d;
-  if (fn === 'amigo_salvar_perfil') d.perfis[a.p_slot - 1].dados = a.p_dados;
-  if (fn === 'amigo_salvar_evento') d.evento = a.p_dados;
-  if (fn === 'amigo_perguntar') d.recados.push({ id: Date.now(), para: a.p_para, texto: a.p_texto, resposta: null });
-  if (fn === 'amigo_responder') d.recados.find((r) => r.id === a.p_id).resposta = a.p_resposta;
-  localStorage.setItem('as.demo', JSON.stringify(d));
-  return null;
-}
-
 async function rpc(fn, args = {}) {
-  if (!CFG.supabaseUrl) return demo(fn, args);
   const r = await fetch(`${CFG.supabaseUrl}/rest/v1/rpc/${fn}`, {
     method: 'POST',
     headers: { apikey: CFG.supabaseKey, Authorization: `Bearer ${CFG.supabaseKey}`, 'Content-Type': 'application/json' },
@@ -70,34 +53,46 @@ async function rpc(fn, args = {}) {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'Sem resposta do servidor. Confira a internet e tente de novo.');
   return r.status === 204 ? null : r.json();
 }
-const meu = (fn, args) => rpc(fn, { p_slot: eu, p_token: token, ...args });
+const meu = (fn, args) => rpc(fn, { p_id: eu, p_token: token, ...args });
 
 async function carregar() {
-  estado = await rpc('amigo_estado');
-  estado.evento = estado.evento || {};
+  const novo = await rpc('amigo_estado');
+  novo.evento = novo.evento || {};
+  // Perfil apagado pelo organizador, ou turma recriada: volta para a porta.
+  if (eu && !novo.pessoas.some((p) => p.id === eu)) esquecer();
+  // Senha que não confere mais (turma recriada): volta para a porta.
+  const tirei = eu && novo.sorteado ? await meu('amigo_meu_amigo').catch(() => (esquecer(), null)) : null;
+  estado = novo;
+  alvo = tirei;
 }
-const perfil = (slot) => estado.perfis.find((p) => p.slot === slot).dados || {};
+const perfil = (id) => estado.pessoas.find((p) => p.id === id)?.dados || {};
+const organizo = () => eu === estado.org;
 
 function completo(d) {
   const itens = [d.camiseta, d.calcado, d.cores?.length, d.artista, d.hobbies, d.comida, d.desejos?.length];
   return Math.round((itens.filter(Boolean).length / itens.length) * 100);
 }
 
-// ---------- pedaços de tela ----------
-const bola = (d) => `<span class="bola" style="--c:${e(d.cor || d.selo || BOLAS[0])}"><b>${e((d.nome || '?').trim()[0].toUpperCase())}</b></span>`;
-const teste = () => (CFG.supabaseUrl ? '' : '<p class="teste">modo de teste: os dados ficam só neste aparelho</p>');
-const titulo = (t, mao) => `<h1>${e(t)}${mao ? `<span class="mao">${e(mao)}</span>` : ''}</h1>${teste()}`;
+function esquecer() {
+  localStorage.removeItem('as.s');
+  eu = token = alvo = null;
+  porta = 'login';
+}
 
-function ficha(slot) {
-  const d = perfil(slot);
-  const recados = estado.recados.filter((r) => r.para === slot);
+// ---------- pedaços de tela ----------
+const bola = (d) => `<span class="bola" style="--c:${e(d.cor || BOLAS[0])}"><b>${e((d.nome || '?').trim()[0].toUpperCase())}</b></span>`;
+const titulo = (t, mao) => `<h1>${e(t)}${mao ? `<span class="mao">${e(mao)}</span>` : ''}</h1>`;
+
+function ficha(id) {
+  const d = perfil(id);
+  const recados = estado.recados.filter((r) => r.para === id);
   const medidas = [['Camiseta', d.camiseta], ['Calça', d.calca], ['Calçado', d.calcado]].filter((m) => m[1]);
   const gostos = CAMPOS.filter(([k]) => d[k]);
   const cores = CORES.filter(([n]) => d.cores?.includes(n));
   const vazio = !medidas.length && !gostos.length && !cores.length && !d.desejos?.length && !d.recado;
 
   return `<article class="bilhete ficha">
-    <div class="canhoto"><span>Bilhete ${doisDigitos(slot)} de 08</span><span>${completo(d)}% preenchido</span></div>
+    <div class="canhoto"><span>Bilhete ${doisDigitos(id)}</span><span>${completo(d)}% preenchido</span></div>
     <header class="quem">${bola(d)}<h2>${e(d.nome)}</h2></header>
     ${vazio ? '<p class="vazio">Ainda não contou nada. Mande uma pergunta anônima pra destravar.</p>' : ''}
     ${d.recado ? `<p class="recado">${e(d.recado)}</p>` : ''}
@@ -109,50 +104,66 @@ function ficha(slot) {
     <h3>Perguntas anônimas</h3>
     ${recados.length ? `<ul class="conversa">${recados.map((r) =>
       `<li><p class="p">${e(r.texto)}</p>${r.resposta ? `<p class="r">${e(r.resposta)}</p>` : '<p class="r espera">sem resposta ainda</p>'}</li>`).join('')}</ul>` : ''}
-    ${slot !== eu ? `<form data-form="perguntar" data-para="${slot}">
+    ${id !== eu ? `<form data-form="perguntar" data-para="${id}">
       <label>Pergunte sem se identificar
         <input name="texto" maxlength="280" required placeholder="Prefere livro ou vinil?" autocomplete="off"></label>
       <button class="botao menor">Mandar pergunta</button>
       <p class="nota">Ninguém vê quem perguntou. A resposta aparece aqui pra turma toda.</p>
     </form>` : ''}
+    ${organizo() && id !== eu && !estado.sorteado ? `<p style="margin-top:1.2rem"><button class="link" data-acao="remover" data-id="${id}">Tirar ${e(d.nome)} da turma</button></p>` : ''}
   </article>`;
 }
 
 // ---------- telas ----------
-function telaSemLink(erro) {
+function telaPorta() {
   nav.hidden = true;
-  app.innerHTML = `<h1>Cadê o seu link?</h1>
-    <section class="bilhete">
-      <p>${e(erro || 'Cada pessoa da turma tem um link só dela. Abra o que você recebeu ou cole ele aqui.')}</p>
-      <form data-form="colar"><label>Seu link pessoal<input name="link" required autocomplete="off"></label>
-      <button class="botao">Entrar</button></form>
-    </section>`;
-}
+  const n = estado.pessoas.length;
+  const podeEntrar = convite && !estado.sorteado;
+  if (!podeEntrar) porta = 'login';
+  const cor = BOLAS[n % BOLAS.length];
 
-function telaEntrada() {
-  nav.hidden = true;
-  app.innerHTML = `${titulo('Qual é o seu nome?')}
-    <form data-form="entrada" class="bilhete">
-      <div class="canhoto"><span>Bilhete ${doisDigitos(eu)} de 08</span><span>Amigo secreto</span></div>
-      <label>Do jeito que a turma te chama<input name="nome" required maxlength="30" autocomplete="off"></label>
+  app.innerHTML = `${titulo(estado.evento.nome || 'Amigo secreto', 'amigo secreto')}
+    ${porta === 'entrar' ? `<form data-form="entrar" class="bilhete">
+      <div class="canhoto"><span>Bilhete novo</span><span>${n} na roda</span></div>
+      <label>Seu nome, do jeito que a turma te chama<input name="nome" required maxlength="30" autocomplete="off"></label>
+      <label>Crie uma senha<input name="senha" type="password" required minlength="4" maxlength="60" autocomplete="new-password"></label>
+      <p class="nota dica">Mínimo de 4 caracteres. Serve pra você entrar de outro aparelho.</p>
       <fieldset><legend>Escolha a sua bolinha</legend><div class="cores-bola">
-        ${BOLAS.map((c, i) => `<label><input type="radio" name="cor" value="${c}" ${i === eu - 1 ? 'checked' : ''}><i style="--c:${c}"></i></label>`).join('')}
+        ${BOLAS.map((c) => `<label><input type="radio" name="cor" value="${c}" ${c === cor ? 'checked' : ''}><i style="--c:${c}"></i></label>`).join('')}
       </div></fieldset>
       <button class="botao">Entrar na roda</button>
-    </form>`;
+      ${n ? '<p class="outra"><button type="button" class="link" data-acao="porta" data-modo="login">Já criei meu perfil</button></p>' : ''}
+    </form>` : `<form data-form="login" class="bilhete">
+      <div class="canhoto"><span>Já tenho bilhete</span><span>${n} na roda</span></div>
+      ${n ? `<label>Quem é você?<select name="nome" required>
+        <option value="">Escolha seu nome</option>
+        ${estado.pessoas.map((p) => `<option>${e(p.dados.nome)}</option>`).join('')}</select></label>
+      <label>Sua senha<input name="senha" type="password" required autocomplete="current-password"></label>
+      <button class="botao">Entrar</button>` : '<p>Ninguém entrou ainda.</p>'}
+      ${podeEntrar ? '<p class="outra"><button type="button" class="link" data-acao="porta" data-modo="entrar">Ainda não tenho perfil</button></p>'
+        : `<p class="nota">${estado.sorteado ? 'O sorteio já aconteceu, então a turma está fechada.' : 'Pra criar um perfil, abra o link de convite que mandaram no grupo.'}</p>`}
+    </form>`}`;
 }
 
 function telaAmigo() {
-  const d = perfil(alvo);
-  if (!d.nome) {
-    app.innerHTML = `${titulo('Seu papelzinho está guardado')}
-      <section class="bilhete"><p>A pessoa que você tirou ainda não abriu o link dela. Esta tela atualiza sozinha quando ela entrar.</p></section>`;
+  const n = estado.pessoas.length;
+  if (!estado.sorteado) {
+    app.innerHTML = `${titulo('O sorteio ainda não saiu')}
+      <section class="bilhete">
+        <div class="canhoto"><span>Bilhete ${doisDigitos(eu)}</span><span>${n} na roda</span></div>
+        ${organizo() ? `<p>Você organiza. Quando todo mundo tiver entrado, sorteie. Depois do sorteio ninguém mais entra.</p>
+          <button class="botao" data-acao="sortear" ${n < 3 ? 'disabled' : ''}>Sortear agora</button>
+          ${n < 3 ? '<p class="nota">Precisa de pelo menos 3 pessoas na roda.</p>' : ''}`
+        : `<p>${e(perfil(estado.org).nome)} sorteia quando todo mundo tiver entrado. Esta tela avisa sozinha.</p>
+          <p class="vazio">Enquanto isso, capriche no seu perfil.</p>`}
+      </section>`;
     return;
   }
-  if (!localStorage.getItem('as.rev.' + eu)) {
+  const d = perfil(alvo);
+  if (!localStorage.getItem(`as.rev.${eu}.${alvo}`)) {
     app.innerHTML = `${titulo('Você tirou…')}
       <section class="bilhete sorte">
-        <div class="canhoto"><span>Bilhete ${doisDigitos(eu)} de 08</span><span>Raspe para ver</span></div>
+        <div class="canhoto"><span>Bilhete ${doisDigitos(eu)}</span><span>Raspe para ver</span></div>
         <div class="raspa"><strong>${e(d.nome)}</strong><canvas></canvas></div>
         <p class="sub">Olhe em volta antes de raspar.</p>
         <button class="link" data-acao="revelar">Mostrar sem raspar</button>
@@ -165,7 +176,7 @@ function telaAmigo() {
 }
 
 function revelar() {
-  localStorage.setItem('as.rev.' + eu, '1');
+  localStorage.setItem(`as.rev.${eu}.${alvo}`, '1');
   telaAmigo();
   $('h1 .mao', app).classList.add('escrito');
   navigator.vibrate?.(30);
@@ -233,7 +244,7 @@ const linhaDesejo = (x = {}) => `<div class="desejo">
 function lerPerfil(f) {
   const texto = (n) => (f.get(n) || '').toString().trim();
   const dt = f.getAll('dt'), dl = f.getAll('dl');
-  const dados = { cor: perfil(eu).cor || perfil(eu).selo, nome: texto('nome'), camiseta: f.get('camiseta') || '', calca: texto('calca'),
+  const dados = { cor: f.get('cor'), camiseta: f.get('camiseta') || '', calca: texto('calca'),
     calcado: texto('calcado'), cores: f.getAll('cores'), recado: texto('recado'),
     desejos: dt.map((t, i) => ({ t: t.trim(), l: dl[i].trim() })).filter((x) => x.t) };
   for (const [k] of CAMPOS) dados[k] = texto(k);
@@ -247,7 +258,10 @@ function telaPerfil() {
   app.innerHTML = `${titulo('Conte o que te agrada')}
     <p class="termometro" style="--p:${p}%"><i></i><span>${p}% preenchido</span></p>
     <form data-form="perfil" class="bilhete">
-      <label>Nome<input name="nome" required maxlength="30" value="${e(d.nome)}" autocomplete="off"></label>
+      <div class="canhoto"><span>${e(d.nome)}</span><button type="button" class="link" data-acao="sair">Sair</button></div>
+      <fieldset><legend>Sua bolinha</legend><div class="cores-bola">
+        ${BOLAS.map((c) => `<label><input type="radio" name="cor" value="${c}" ${c === d.cor ? 'checked' : ''}><i style="--c:${c}"></i></label>`).join('')}
+      </div></fieldset>
 
       <fieldset><legend>Camiseta</legend><div class="fichas">
         ${TAMANHOS.map((t) => `<label><input type="radio" name="camiseta" value="${t}" ${d.camiseta === t ? 'checked' : ''}><span>${t}</span></label>`).join('')}
@@ -267,7 +281,7 @@ function telaPerfil() {
       </fieldset>
 
       ${CAMPOS.map(([k, t]) => `<label>${t}<input name="${k}" maxlength="140" value="${e(d[k])}" autocomplete="off"></label>`).join('')}
-      <label>Recado pra quem te tirou<textarea name="recado" maxlength="280" rows="3">${e(d.recado)}</textarea></label>
+      <label>Recado pra quem te tirar<textarea name="recado" maxlength="280" rows="3">${e(d.recado)}</textarea></label>
       <button class="botao">Salvar perfil</button>
     </form>
 
@@ -298,23 +312,24 @@ function relogio() {
 }
 
 function telaTurma() {
-  const ev = estado.evento;
+  const ev = estado.evento, n = estado.pessoas.length;
   const passou = ev.data && new Date(ev.data) < Date.now();
   const quando = ev.data ? new Date(ev.data).toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
   const linhas = [['Quando', quando], ['Onde', ev.local], ['Valor do presente', ev.valor]].filter((l) => l[1]);
-  const dentro = estado.perfis.filter((p) => p.dados.nome).length;
   app.innerHTML = `${titulo(ev.nome || 'A turma')}
     <section class="bilhete evento">
       ${ev.data && !passou ? `<div class="relogio">${['dias', 'horas', 'min', 'seg'].map((u) => `<div><b>--</b>${u}</div>`).join('')}</div>` : ''}
       ${passou ? '<p class="recado-evento">Já rolou. Quem tirou quem?</p>' : ''}
       ${linhas.length ? `<dl class="gostos">${linhas.map(([t, v]) => `<div><dt>${t}</dt><dd>${e(v)}</dd></div>`).join('')}</dl>`
-        : `<p class="vazio">${eu === 1 ? 'Defina data, lugar e valor do presente.' : 'Data, lugar e valor ainda não foram combinados.'}</p>`}
-      ${eu === 1 ? '<button class="link" data-acao="editar-evento">Editar combinados</button>' : ''}
+        : `<p class="vazio">${organizo() ? 'Defina data, lugar e valor do presente.' : 'Data, lugar e valor ainda não foram combinados.'}</p>`}
+      ${organizo() ? '<button class="link" data-acao="editar-evento">Editar combinados</button>' : ''}
     </section>
-    <h3>${dentro} de 8 já entraram</h3>
-    <ul class="turma">${estado.perfis.map(({ slot, dados }, n) => dados.nome
-      ? `<li style="--n:${n}"><button data-acao="ver" data-slot="${slot}">${bola(dados)}<b>${e(dados.nome)}${slot === eu ? ' (você)' : ''}</b><small>${completo(dados)}% preenchido</small></button></li>`
-      : `<li style="--n:${n}"><div class="falta"><span class="bola vaga"><b>?</b></span><b>Lugar vago</b><small>não abriu o link</small></div></li>`).join('')}</ul>`;
+    <h3>${n} na roda${estado.sorteado ? ', sorteio feito' : ''}</h3>
+    <ul class="turma">${estado.pessoas.map(({ id, dados }, i) =>
+      `<li style="--n:${i}"><button data-acao="ver" data-id="${id}">${bola(dados)}<b>${e(dados.nome)}${id === eu ? ' (você)' : ''}</b><small>${id === estado.org ? 'organiza, ' : ''}${completo(dados)}% preenchido</small></button></li>`).join('')}
+      ${convite && !estado.sorteado ? `<li style="--n:${n}"><button class="falta" data-acao="convidar"><span class="bola vaga"><b>+</b></span><b>Chamar gente</b><small>mandar o convite</small></button></li>` : ''}
+    </ul>
+    ${organizo() && estado.sorteado ? '<p class="outra"><button class="link" data-acao="desfazer">Desfazer o sorteio</button></p>' : ''}`;
   relogio();
 }
 
@@ -332,7 +347,7 @@ function fecharFolha() {
 function formEvento() {
   const ev = estado.evento;
   abrirFolha(`<form data-form="evento" class="bilhete"><h2>Combinados</h2>
-    <label>Nome do grupo<input name="nome" maxlength="40" value="${e(ev.nome)}" placeholder="Amigo secreto da firma" autocomplete="off"></label>
+    <label>Nome da turma<input name="nome" maxlength="40" value="${e(ev.nome)}" autocomplete="off"></label>
     <label>Dia e hora<input type="datetime-local" name="data" value="${e(ev.data)}"></label>
     <label>Lugar<input name="local" maxlength="80" value="${e(ev.local)}" autocomplete="off"></label>
     <label>Valor do presente<input name="valor" maxlength="40" value="${e(ev.valor)}" placeholder="entre R$ 50 e R$ 80" autocomplete="off"></label>
@@ -340,7 +355,7 @@ function formEvento() {
 }
 
 function desenhar() {
-  if (!perfil(eu).nome) return telaEntrada();
+  if (!eu) return telaPorta();
   nav.hidden = false;
   nav.style.setProperty('--i', ABAS.indexOf(aba));
   for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.aba === aba);
@@ -353,31 +368,39 @@ function mostrar() {
 
 // Busca novidades da turma sem recarregar a página.
 async function espiar() {
-  if (document.hidden || !estado || !perfil(eu).nome) return;
-  const antes = JSON.stringify(estado), nomes = estado.perfis.map((p) => p.dados.nome);
+  if (document.hidden || !estado) return;
+  const antes = JSON.stringify(estado), ids = estado.pessoas.map((p) => p.id), sorteado = estado.sorteado;
   try { await carregar(); } catch { return; }
   if (JSON.stringify(estado) === antes) return;
-  const novo = estado.perfis.find((p, i) => p.dados.nome && !nomes[i]);
-  if (novo) aviso(`${novo.dados.nome} entrou na roda`);
-  const digitando = aba === 'perfil' || app.contains(document.activeElement) && document.activeElement.matches('input, textarea');
+  const novo = estado.pessoas.find((p) => !ids.includes(p.id));
+  if (estado.sorteado && !sorteado && eu) { aviso('Saiu o sorteio!'); aba = 'amigo'; }
+  else if (novo && eu) aviso(`${novo.dados.nome} entrou na roda`);
+  const digitando = (eu && aba === 'perfil') || document.activeElement?.matches('input, textarea, select');
   if (folha.hidden && !digitando) desenhar();
 }
 
 // ---------- ações ----------
 const texto = (f, nome) => (f.get(nome) || '').toString().trim();
 
+async function abrirSessao(id, t) {
+  eu = id; token = t;
+  localStorage.setItem('as.s', JSON.stringify({ id, token: t }));
+  await carregar();
+}
+
 const FORMS = {
-  colar(f) {
-    const link = texto(f, 'link');
-    const k = link.includes('k=') ? new URL(link, location.href).searchParams.get('k') : link;
-    location.search = '?k=' + encodeURIComponent(k);
-  },
-  async entrada(f) {
-    await meu('amigo_salvar_perfil', { p_dados: { ...perfil(eu), nome: texto(f, 'nome'), cor: f.get('cor') } });
+  async entrar(f) {
+    const nome = texto(f, 'nome'), t = await fazerToken(nome, f.get('senha'));
+    const id = await rpc('amigo_entrar', { p_convite: convite, p_nome: nome, p_token: t, p_cor: f.get('cor') });
+    await abrirSessao(id, t);
     aba = 'perfil';
-    await carregar();
     mostrar();
     aviso('Você entrou. Agora conte seus gostos.');
+  },
+  async login(f) {
+    const nome = texto(f, 'nome'), t = await fazerToken(nome, f.get('senha'));
+    await abrirSessao(await rpc('amigo_login', { p_nome: nome, p_token: t }), t);
+    mostrar();
   },
   async perfil(f) {
     await meu('amigo_salvar_perfil', { p_dados: lerPerfil(f) });
@@ -399,7 +422,7 @@ const FORMS = {
     aviso('Pergunta mandada, sem o seu nome');
   },
   async responder(f, form) {
-    await meu('amigo_responder', { p_id: +form.dataset.id, p_resposta: texto(f, 'resposta') });
+    await meu('amigo_responder', { p_recado: +form.dataset.id, p_resposta: texto(f, 'resposta') });
     await carregar();
     aviso('Resposta publicada');
   },
@@ -425,13 +448,43 @@ document.addEventListener('input', (ev) => {
   t.lastElementChild.textContent = p === 100 ? 'Perfil completo' : `${p}% preenchido`;
 });
 
+async function comAviso(fn) {
+  try { await fn(); } catch (err) { aviso(err.message); }
+}
+
 const ACOES = {
   'mais-desejo': () => { $('#desejos').insertAdjacentHTML('beforeend', linhaDesejo()); $('#desejos').lastElementChild.firstElementChild.focus(); },
   'tirar-desejo': (el) => el.closest('.desejo').remove(),
+  porta: (el) => { porta = el.dataset.modo; telaPorta(); },
   revelar,
-  ver: (el) => abrirFolha(ficha(+el.dataset.slot)),
+  sair: () => { if (confirm('Sair deste aparelho? Pra voltar, use seu nome e senha.')) { esquecer(); mostrar(); } },
+  ver: (el) => abrirFolha(ficha(+el.dataset.id)),
   fechar: fecharFolha,
   'editar-evento': formEvento,
+  sortear: () => confirm(`Sortear agora com ${estado.pessoas.length} pessoas? Depois disso ninguém mais entra.`) && comAviso(async () => {
+    await meu('amigo_sortear');
+    await carregar();
+    mostrar();
+    aviso('Sorteio feito. Cada um já pode raspar o seu.');
+  }),
+  desfazer: () => confirm('Desfazer o sorteio? Todo mundo perde o nome que tirou e a turma reabre.') && comAviso(async () => {
+    await meu('amigo_desfazer');
+    await carregar();
+    mostrar();
+    aviso('Sorteio desfeito');
+  }),
+  remover: (el) => confirm('Tirar essa pessoa da turma? O perfil dela é apagado.') && comAviso(async () => {
+    await meu('amigo_remover', { p_quem: +el.dataset.id });
+    await carregar();
+    fecharFolha();
+    desenhar();
+  }),
+  convidar: () => comAviso(async () => {
+    const url = `${location.origin}${location.pathname}?c=${convite}`;
+    if (navigator.share) return navigator.share({ title: estado.evento.nome || 'Amigo secreto', text: 'Entra na roda do nosso amigo secreto:', url }).catch(() => {});
+    await navigator.clipboard.writeText(url);
+    aviso('Link de convite copiado');
+  }),
 };
 
 document.addEventListener('click', (ev) => {
@@ -444,13 +497,9 @@ document.addEventListener('click', (ev) => {
 
 // ---------- começo ----------
 async function iniciar() {
-  chave = new URLSearchParams(location.search).get('k') || localStorage.getItem('as.k');
-  if (!chave) return telaSemLink();
-  try { alvo = await abrirSorteio(chave); }
-  catch { return telaSemLink('Esse link não vale. Confira se copiou ele inteiro.'); }
-  localStorage.setItem('as.k', chave);
-  eu = +chave.split('-')[0];
-  token = hex(await sha('auth:' + chave));
+  if (convite) localStorage.setItem('as.c', convite);
+  const s = JSON.parse(localStorage.getItem('as.s') || 'null');
+  if (s) { eu = s.id; token = s.token; }
   try { await carregar(); }
   catch (err) {
     app.innerHTML = `<section class="bilhete"><p>${e(err.message)}</p><button class="botao" onclick="location.reload()">Tentar de novo</button></section>`;
@@ -461,6 +510,6 @@ async function iniciar() {
   document.addEventListener('visibilitychange', espiar);
 }
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=5');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=6');
 iniciar();
 })();
