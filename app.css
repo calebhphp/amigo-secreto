@@ -38,6 +38,7 @@ body.travado { overflow: hidden; }
 h1, h2, h3 { margin: 0; font-variation-settings: 'wdth' 75; font-weight: 800; letter-spacing: -.015em; }
 h1 { padding: .6rem .2rem 1.3rem; font-size: clamp(2.7rem, 14vw, 3.8rem); line-height: .9; text-wrap: balance; }
 h1 .mao { display: block; margin-top: .2rem; font: 700 1.15em/1 var(--mao); letter-spacing: 0; color: var(--pitaya); transform: rotate(-3deg); transform-origin: left; }
+h1 .mao.menor { font-size: .62em; }
 h2 { font-size: 1.7rem; line-height: 1; }
 h3 { margin: 1.5rem 0 .6rem; font-size: 1.2rem; }
 p { margin: 0 0 1rem; }
@@ -250,10 +251,10 @@ dd { margin: 0; font-weight: 600; }
   border-radius: 99px; background: var(--papel); color: var(--caneta);
   box-shadow: 0 0 0 2px var(--caneta);
   font-size: .95rem; font-weight: 700; text-align: center;
-  transform: translate(-50%, 300%); pointer-events: none;
-  transition: transform .45s var(--mola);
+  transform: translate(-50%, 300%); opacity: 0; pointer-events: none;
+  transition: transform .45s var(--mola), opacity .2s;
 }
-#aviso.visivel { transform: translate(-50%, 0); }
+#aviso.visivel { transform: translate(-50%, 0); opacity: 1; }
 
 /* troca de aba */
 ::view-transition-old(root) { animation: .18s var(--saida) both sai; }

@@ -81,7 +81,7 @@ function esquecer() {
 
 // ---------- pedaços de tela ----------
 const bola = (d) => `<span class="bola" style="--c:${e(d.cor || BOLAS[0])}"><b>${e((d.nome || '?').trim()[0].toUpperCase())}</b></span>`;
-const titulo = (t, mao) => `<h1>${e(t)}${mao ? `<span class="mao">${e(mao)}</span>` : ''}</h1>`;
+const titulo = (t, mao, menor) => `<h1>${e(t)}${mao ? `<span class="mao${menor ? ' menor' : ''}">${e(mao)}</span>` : ''}</h1>`;
 
 function ficha(id) {
   const d = perfil(id);
@@ -122,7 +122,7 @@ function telaPorta() {
   if (!podeEntrar) porta = 'login';
   const cor = BOLAS[n % BOLAS.length];
 
-  app.innerHTML = `${titulo(estado.evento.nome || 'Amigo secreto', 'amigo secreto')}
+  app.innerHTML = `${titulo(estado.evento.nome || 'Amigo secreto', 'amigo secreto', true)}
     ${porta === 'entrar' ? `<form data-form="entrar" class="bilhete">
       <div class="canhoto"><span>Bilhete novo</span><span>${n} na roda</span></div>
       <label>Seu nome, do jeito que a turma te chama<input name="nome" required maxlength="30" autocomplete="off"></label>
@@ -510,6 +510,6 @@ async function iniciar() {
   document.addEventListener('visibilitychange', espiar);
 }
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=6');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=7');
 iniciar();
 })();

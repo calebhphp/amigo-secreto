@@ -1,5 +1,5 @@
 // Guarda os arquivos do app para abrir sem internet. Dados do grupo sempre vêm da rede.
-const CACHE = 'amigo-v6';
+const CACHE = 'amigo-v7';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
